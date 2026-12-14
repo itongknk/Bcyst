@@ -1,12 +1,19 @@
-﻿<?php
+<?php
 
-$databaseUrl = getenv('DATABASE_URL') ?: ($_ENV['DATABASE_URL'] ?? '');
+$databaseUrl = getenv('DATABASE_URL')
+    ?: ($_ENV['DATABASE_URL'] ?? ($_SERVER['DATABASE_URL'] ?? ''));
 
-if ($databaseUrl !== '') {
-    $parts = parse_url($databaseUrl);
-    $host = $parts['host'] ?? '';
+if (is_string($databaseUrl) && trim($databaseUrl) !== '') {
+    $parts = parse_url(trim($databaseUrl));
+    if ($parts === false || empty($parts['host'])) {
+        error_log('Invalid DATABASE_URL format.');
+        http_response_code(500);
+        exit('Database configuration error.');
+    }
+
+    $host = $parts['host'];
     $port = $parts['port'] ?? 5432;
-    $dbname = isset($parts['path']) ? ltrim($parts['path'], '/') : 'neondb';
+    $dbname = !empty($parts['path']) ? ltrim($parts['path'], '/') : 'neondb';
     $user = isset($parts['user']) ? urldecode($parts['user']) : '';
     $pass = isset($parts['pass']) ? urldecode($parts['pass']) : '';
 
@@ -17,24 +24,24 @@ if ($databaseUrl !== '') {
     $sslmode = $queryParams['sslmode'] ?? 'require';
 
     $dsn = sprintf(
-        'pgsql:host=%s;port=%s;dbname=%s;sslmode=%s',
+        'pgsql:host=%s;port=%d;dbname=%s;sslmode=%s',
         $host,
-        $port,
+        (int) $port,
         $dbname,
         $sslmode
     );
 } else {
-    $host = getenv('DB_HOST') ?: ($_ENV['DB_HOST'] ?? '');
-    $port = getenv('DB_PORT') ?: ($_ENV['DB_PORT'] ?? '5432');
-    $dbname = getenv('DB_NAME') ?: ($_ENV['DB_NAME'] ?? 'neondb');
-    $user = getenv('DB_USER') ?: ($_ENV['DB_USER'] ?? '');
-    $pass = getenv('DB_PASS') ?: ($_ENV['DB_PASS'] ?? '');
-    $sslmode = getenv('DB_SSLMODE') ?: ($_ENV['DB_SSLMODE'] ?? 'require');
+    $host = getenv('DB_HOST') ?: ($_ENV['DB_HOST'] ?? ($_SERVER['DB_HOST'] ?? ''));
+    $port = getenv('DB_PORT') ?: ($_ENV['DB_PORT'] ?? ($_SERVER['DB_PORT'] ?? '5432'));
+    $dbname = getenv('DB_NAME') ?: ($_ENV['DB_NAME'] ?? ($_SERVER['DB_NAME'] ?? 'neondb'));
+    $user = getenv('DB_USER') ?: ($_ENV['DB_USER'] ?? ($_SERVER['DB_USER'] ?? ''));
+    $pass = getenv('DB_PASS') ?: ($_ENV['DB_PASS'] ?? ($_SERVER['DB_PASS'] ?? ''));
+    $sslmode = getenv('DB_SSLMODE') ?: ($_ENV['DB_SSLMODE'] ?? ($_SERVER['DB_SSLMODE'] ?? 'require'));
 
     $dsn = sprintf(
-        'pgsql:host=%s;port=%s;dbname=%s;sslmode=%s',
+        'pgsql:host=%s;port=%d;dbname=%s;sslmode=%s',
         $host,
-        $port,
+        (int) $port,
         $dbname,
         $sslmode
     );
